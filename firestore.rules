@@ -1,0 +1,107 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Helper: is the user authenticated?
+    function isAuth() {
+      return request.auth != null;
+    }
+
+    // Helper: is the user the document owner?
+    function isOwner(userId) {
+      return isAuth() && request.auth.uid == userId;
+    }
+
+    // Profiles
+    match /profiles/{userId} {
+      allow read: if true;
+      allow create: if isOwner(userId);
+      allow update: if isOwner(userId);
+      allow delete: if false;
+    }
+
+    // Properties
+    match /properties/{propertyId} {
+      allow read: if true;
+      allow create: if isAuth();
+      allow update: if isAuth() && resource.data.owner_id == request.auth.uid;
+      allow delete: if isAuth() && resource.data.owner_id == request.auth.uid;
+    }
+
+    // Bids
+    match /bids/{bidId} {
+      allow read: if isAuth();
+      allow create: if isAuth();
+      allow update: if isAuth();
+      allow delete: if false;
+    }
+
+    // Investment Groups
+    match /investment_groups/{groupId} {
+      allow read: if isAuth();
+      allow create: if isAuth();
+      allow update: if isAuth();
+      allow delete: if false;
+
+      match /members/{memberId} {
+        allow read: if isAuth();
+        allow create: if isAuth();
+        allow update: if isAuth();
+        allow delete: if isAuth();
+      }
+    }
+
+    // Group Offers
+    match /group_offers/{offerId} {
+      allow read: if isAuth();
+      allow create: if isAuth();
+      allow update: if isAuth();
+      allow delete: if false;
+
+      match /contributions/{contributionId} {
+        allow read: if isAuth();
+        allow create: if isAuth();
+        allow update: if isAuth();
+        allow delete: if false;
+      }
+    }
+
+    // Chat Rooms
+    match /chat_rooms/{roomId} {
+      allow read: if isAuth() && request.auth.uid in resource.data.member_ids;
+      allow create: if isAuth();
+      allow update: if isAuth() && request.auth.uid in resource.data.member_ids;
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isAuth();
+        allow create: if isAuth();
+        allow update: if isAuth() && resource.data.sender_id == request.auth.uid;
+        allow delete: if false;
+      }
+    }
+
+    // Notifications
+    match /notifications/{notificationId} {
+      allow read: if isAuth() && resource.data.user_id == request.auth.uid;
+      allow create: if false; // Server-only
+      allow update: if isAuth() && resource.data.user_id == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // Saved Properties
+    match /saved_properties/{savedId} {
+      allow read: if isAuth() && resource.data.user_id == request.auth.uid;
+      allow create: if isAuth();
+      allow delete: if isAuth() && resource.data.user_id == request.auth.uid;
+    }
+
+    // Friendships
+    match /friendships/{friendshipId} {
+      allow read: if isAuth() && (resource.data.sender_id == request.auth.uid || resource.data.receiver_id == request.auth.uid);
+      allow create: if isAuth();
+      allow update: if isAuth() && resource.data.receiver_id == request.auth.uid;
+      allow delete: if isAuth() && (resource.data.sender_id == request.auth.uid || resource.data.receiver_id == request.auth.uid);
+    }
+  }
+}
